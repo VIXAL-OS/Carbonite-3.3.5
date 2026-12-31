@@ -32391,7 +32391,7 @@ end
 return Nx.NotYetBlocked and Nx.NotYetBlocked(qId) or nil
 end
 
--- ChromieCraft changes, 2026-12-30: drags that lose their button-up, the zoom after a flight.
+-- ChromieCraft changes, 2026-12-30: drags that lose their button-up, the zoom after a flight, /carbtime.
 
 -- A drag (moving or sizing a window, panning the map) used to end only when the frame it began on
 -- received the button-up. A release that frame never hears about (outside the game window, focus lost,
@@ -32448,3 +32448,104 @@ function Nx.Map.NxTaxiEnd(map)
 	end
 end
 
+-- /carbtime [seconds]: how long the map's update takes a frame, and which parts of it. Carbonite's own
+-- profiler reads GetTime, which stands still within a frame on this client. Typing it again while it
+-- runs ends it early. The last ten results are kept in NxData.NXMapTime.
+SLASH_NXMAPTIME1="/carbtime"
+SlashCmdList["NXMAPTIME"]=function(msg)
+	local Map=Nx.Map
+	if type(Map.NxTim)=="function" then
+		Map.NxTim()
+		return
+	end
+	local map=Map.Map1 and Map.Map1[1]
+	local frm=map and map.Frm
+	local old=frm and frm:GetScript("OnUpdate")
+	if not old or type(debugprofilestop)~="function" then
+		Nx.prt("%s","Map timing is not available here")
+		return
+	end
+	local secs=max(1,min(tonumber(msg) or 5,30))
+	local acc,und={},{}
+	local n,tot,ela,ico,icoMax=0,0,0,0,0
+	local function fin(lab,sta,...)
+		acc[lab]=(acc[lab] or 0)+debugprofilestop()-sta
+		return ...
+	end
+	local function wrap(tab,key,lab)
+		local org=tab and tab[key]
+		if type(org)=="function" then
+			und[#und+1]={tab,key,rawget(tab,key)}
+			tab[key]=function(...)
+				return fin(lab,debugprofilestop(),org(...))
+			end
+		end
+	end
+	-- What Nx.Map:Upd calls directly, so the parts do not overlap.
+	for _,key in ipairs({"ReI1","MoC1","UpZ","UIM","MiU","UWM","DCPOI","UPH","UpI","UpG","UpT","UpT1","MUE","HEI","ScC1"}) do
+		wrap(Map,key,key)
+	end
+	wrap(Nx.Que,"UpI","Que.UpI")
+	wrap(Nx.Soc,"UpI","Soc.UpI")
+	wrap(Nx.Com,"UpI","Com.UpI")
+	wrap(Nx.Fav,"UpI","Fav.UpI")
+	wrap(Nx.HUD,"Upd","HUD.Upd")
+	local function done()
+		frm:SetScript("OnUpdate",old)
+		for i=#und,1,-1 do
+			local u=und[i]
+			u[1][u[2]]=u[3]
+		end
+		Map.NxTim=nil
+		if n<1 or ela<=0 then
+			Nx.prt("%s","Map timing: no frame was drawn")
+			return
+		end
+		local parts={}
+		for lab,ms in pairs(acc) do
+			parts[#parts+1]={lab,ms/n}
+		end
+		sort(parts,function(a,b) return a[2]>b[2] end)
+		local s=""
+		for i=1,min(#parts,8) do
+			s=s..format("%s%s %.2f",i>1 and ", " or "",parts[i][1],parts[i][2])
+		end
+		local line=format("map update %.2f ms a frame over %d frames (%.0f fps); zoom %.3f, window %dx%d; icons a frame %.0f (most %d)",
+			tot/n,n,n/ela,map.ScD or 0,map.MaW or 0,map.MaH or 0,ico/n,icoMax)
+		Nx.prt("%s",line)
+		Nx.prt("%s","parts, ms a frame: "..s)
+		if type(NxData)=="table" then
+			local log=NxData.NXMapTime
+			if type(log)~="table" then
+				log={}
+				NxData.NXMapTime=log
+			end
+			log[#log+1]=date("%m-%d %H:%M:%S").." "..line.." | "..s
+			while #log>10 do
+				tremove(log,1)
+			end
+		end
+	end
+	Map.NxTim=done
+	frm:SetScript("OnUpdate",function(self,e,...)
+		if ela>=secs then
+			done()
+			return old(self,e,...)
+		end
+		n,ela=n+1,ela+(e or 0)
+		local sta=debugprofilestop()
+		old(self,e,...)
+		tot=tot+debugprofilestop()-sta
+		-- The icon pools count up from 1 during an update.
+		local used=0
+		for _,key in ipairs({"IcF","INIF","ISF1","TFS2"}) do
+			local pool=map[key]
+			used=used+max((pool and pool.Nex or 1)-1,0)
+		end
+		ico=ico+used
+		if used>icoMax then
+			icoMax=used
+		end
+	end)
+	Nx.prt("%s",format("Timing the map for %d seconds: keep the view you want measured on screen", secs))
+end
