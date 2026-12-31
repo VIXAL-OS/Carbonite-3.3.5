@@ -21607,6 +21607,10 @@ end
 dSCZ=true
 end
 local ont=UnitOnTaxi("player")
+if not ont and not Map.TaO and Map.TaX and Map.NxTaxiStale() then
+Map.TaX=nil
+Map.NxTaxiEnd(self)
+end
 if ont then
 if not Map.TaO then
 Map.TST=GetTime()
@@ -21618,6 +21622,7 @@ end
 elseif Map.TaO then
 Map.TaO=false
 Map.TaX=nil
+Map.NxTaxiEnd(self)
 local tm=GetTime()-Map.TST
 Nx.Tra:TST1(tm)
 if NxData.DebugMap then
@@ -21724,6 +21729,7 @@ dtx=abs(tr.TX1-tr.TX2)
 dty=abs(tr.TY1-tr.TY2)
 elseif Map.TaX then
 miX,miY=self.TaX,self.TaY
+Map.NxTaxiNow=miX and true or nil
 dtx=1
 dty=1
 end
@@ -21740,6 +21746,10 @@ dy=self.MaH/dty
 sca=min(min(dx,dy),sca)
 sca=max(min(sca,self.LOp.NXAutoScaleMax),self.LOp.NXAutoScaleMin)
 self:Mov(mX,mY,sca,60)
+if Map.NxTaxiNow then
+Map.NxTaxiNow=nil
+Map.NxTaxiFit=sca
+end
 end
 end
 if rid~=maI then
@@ -23166,6 +23176,7 @@ map.TaN=strsplit(",",TaxiNodeName(nod))
 local nam,x,y=Nx.Map.Gui:FiT2(map.TaN)
 map.TaX=x
 map.TaY=y
+Nx.Map.NxTaxiClick(x)
 Nx.Map.TETA1=false
 local tm=self:TCT(nod)
 if tm>0 and self.TNS then
@@ -32380,7 +32391,7 @@ end
 return Nx.NotYetBlocked and Nx.NotYetBlocked(qId) or nil
 end
 
--- ChromieCraft changes, 2026-12-30: drags that lose their button-up.
+-- ChromieCraft changes, 2026-12-30: drags that lose their button-up, the zoom after a flight.
 
 -- A drag (moving or sizing a window, panning the map) used to end only when the frame it began on
 -- received the button-up. A release that frame never hears about (outside the game window, focus lost,
@@ -32398,5 +32409,42 @@ function Nx.U_DrL(t)
 		return true
 	end
 	return false
+end
+
+-- Auto scale fits the map to the player and a flight's destination. It never put the zoom back: after
+-- landing the map stayed at the flight's last fit, which is far out whenever the fit was paused then
+-- (cursor over the map, map being dragged, world map open). The zoom from before the flight is kept
+-- from the click on the flight node, and put back when the flight ends.
+function Nx.Map.NxTaxiClick(x)
+	local Map=Nx.Map
+	local map=Map.Map1 and Map.Map1[1]
+	Map.NxTaxiAt=GetTime()
+	Map.NxTaxiFit=nil
+	if not x then
+		Map.NxTaxiSca=nil	-- a node the guide does not know: nothing gets fitted
+	elseif map and not Map.NxTaxiSca then
+		Map.NxTaxiSca=map.SBT1 or map.Sca	-- SBT1: the zoom from before a tracked target's own fit
+	end
+end
+
+-- A destination from a click that no flight followed used to stay for good, and the map kept fitting
+-- to it. It is dropped after 15 seconds without a flight.
+function Nx.Map.NxTaxiStale()
+	local at=Nx.Map.NxTaxiAt
+	return not at or GetTime()-at>15
+end
+
+function Nx.Map.NxTaxiEnd(map)
+	local Map=Nx.Map
+	local sca,fit=Map.NxTaxiSca,Map.NxTaxiFit
+	Map.NxTaxiSca,Map.NxTaxiFit,Map.NxTaxiNow,Map.NxTaxiAt=nil,nil,nil,nil
+	-- Only while the flight's own fit is still showing: a zoom chosen by hand since then stays.
+	if sca and fit and map and map.Sca and abs(map.Sca-fit)<=fit*.02 and sca~=fit then
+		local x,y=map.MPX,map.MPY
+		if map.CuO and map.CuO.NXPlyrFollow and map.PlX then
+			x,y=map.PlX,map.PlY
+		end
+		map:Mov(x,y,sca,60)
+	end
 end
 
