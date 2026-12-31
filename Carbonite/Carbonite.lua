@@ -7215,7 +7215,7 @@ function Nx.Map:GWP(maI,maX,maY)
 local win1=self.MWI[maI]
 if win1 then
 local sca=win1[1]
-return win1[4]+maX*sca,win1[5]+maY*sca/1.5
+return win1[4]+maX*sca,win1[5]+maY*sca/(win1.HDAspect or 1.5)
 end
 return 0,0
 end
@@ -12826,7 +12826,9 @@ for nxi,v in ipairs(Nx.Zon1) do
 local lon,miL,maL1,fac1,typ,own,pos1,nuP=strsplit("!",v)
 if fac1=="3" then
 local maI=Nx.Map.NTMI[nxi]
-if maI then
+-- Hub submaps have no dungeon entrance or party size (e.g. Blackrock Mountain).
+local ownerIndex=tonumber(own)
+if maI and tonumber(nuP) and ownerIndex and Nx.Zon1[ownerIndex] and pos1 and #pos1>=4 then
 local con1=Nx.Map:ITCZ(maI)
 if con1==fco then
 if nxi==16 then
@@ -13600,7 +13602,7 @@ end
 local x=inf.X+win1[2]
 local y=inf.Y+win1[3]
 local sca=win1[1]*100
-return nam,x,y,sca,sca/1.5
+return nam,x,y,sca,sca/(win1.HDAspect or 1.5)
 end
 function Nx:pGCF()
 local t={}
@@ -17474,7 +17476,7 @@ function Nx.Map:GZP(maI,woX,woY)
 local win1=self.MWI[maI]
 if win1 then
 local sca=win1[1]
-return(woX-win1[4])/sca,(woY-win1[5])/sca*1.5
+return(woX-win1[4])/sca,(woY-win1[5])/sca*(win1.HDAspect or 1.5)
 end
 return 0,0
 end
@@ -24699,6 +24701,7 @@ for n=122,#Nx.Zon1 do
 Nx.Zon1[n]=nil
 end
 end
+if ChromieHDMaps then ChromieHDMaps.PrepareCarbonite(self) end
 local CZ2I={}
 self.CZ2I=CZ2I
 for _,ci in ipairs(coN2) do
@@ -24726,7 +24729,8 @@ break
 end
 end
 end
-for k,v in ipairs(CZ2I[ci]) do
+if ChromieHDMaps then ChromieHDMaps.AssignCarbonite(self,ci,z2i) end
+for k,v in pairs(CZ2I[ci]) do
 woI[v].Con=ci
 woI[v].Zon=k
 local ov=woI[v].Ove1
@@ -24740,11 +24744,14 @@ CZ2I[n][0]=n*1000
 end
 for _,ci in ipairs(coN2) do
 for mi,maN in pairs(self.MaN[ci]) do
-Nx.MNTI1[maN]=self.CZ2I[ci][mi]
-if not Nx.MNTI1[maN] then
+local mapId=self.CZ2I[ci][mi]
+if mapId then
+local previous=Nx.MNTI1[maN]
+if not previous or not woI[mapId].HDSubmap then Nx.MNTI1[maN]=mapId end
+Nx.MITN[mapId]=maN
+else
 Nx.prt("Unknown map name: %s (%s %s)",maN,ci,mi)
 end
-Nx.MITN[Nx.MNTI1[maN]]=maN
 end
 end
 for id,v in ipairs(Nx.Zon1) do
