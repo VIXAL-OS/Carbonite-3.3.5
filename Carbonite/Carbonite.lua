@@ -6212,6 +6212,7 @@ map.DMI1=map.MaI
 else
 map.LCT=GetTime()
 map.Scr2=true
+map.NxDrB=nil
 map.ScX=x
 map.ScY=y
 map.ScF1=map.ClF
@@ -9807,6 +9808,9 @@ Nx.Map:UpO(map.MaI3)
 local win3,win4=Nx.U_IMO(this)
 if not this:IsVisible() then
 win3=nil
+map.Scr2=false
+end
+if map.Scr2 and Nx.U_DrL(map) then
 map.Scr2=false
 end
 if map.MMZT==0 and Nx.U_IMO(map.MMF) then
@@ -15951,6 +15955,13 @@ end
 function Nx.Win:OnU(ela)
 local win=this.NxW
 local seO=not(win.Sec1 and InCombatLockdown())
+if win.MoS and Nx.U_DrL(win) then
+if seO then
+Nx.Win.OMU(this,"LeftButton")
+else
+win.NxDrB=true
+end
+end
 if win.DMU and seO then
 win.DMU=nil
 win:SFS(win.SaD[win.LaM.."L"])
@@ -19031,6 +19042,7 @@ this:StartMoving()
 win.MoS=true
 end
 if win.MoS then
+win.NxDrB=nil
 SetCursor("INSPECT_CURSOR")
 this:SetFrameStrata("HIGH")
 end
@@ -32367,3 +32379,24 @@ end
 end
 return Nx.NotYetBlocked and Nx.NotYetBlocked(qId) or nil
 end
+
+-- ChromieCraft changes, 2026-12-30: drags that lose their button-up.
+
+-- A drag (moving or sizing a window, panning the map) used to end only when the frame it began on
+-- received the button-up. A release that frame never hears about (outside the game window, focus lost,
+-- an icon frame recycled under the cursor) left it following the cursor until the next click on the
+-- same frame. The windows' and the map's OnUpdate now ask this each frame while a drag is on record:
+-- true once the left button, seen down during this drag, is up again. If the button was never seen
+-- down, nothing changes, so a client where the check does not work behaves as before.
+function Nx.U_DrL(t)
+	if IsMouseButtonDown("LeftButton") then
+		t.NxDrB=true
+		return false
+	end
+	if t.NxDrB then
+		t.NxDrB=nil
+		return true
+	end
+	return false
+end
+
