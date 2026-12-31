@@ -10824,7 +10824,7 @@ self:Cre(n)
 end
 end
 self:CrM()
-self.ItF={["BarH%"]=self.CBHP,["Cast"]=self.CaC1,["Combo"]=self.CCP,["Cooldown"]=self.CaC2,["Dur"]=self.CaD1,["FPS"]=self.CFPS,["Health"]=self.CaH,["Health%"]=self.CHP,["HealthChange"]=self.CHC,["IfBG"]=self.CIBG,["IfCombat"]=self.CIC,["IfF"]=self.CIF,["IfLT"]=self.CILT,["IfLTOrCombat"]=self.CILTOC,["IfMana"]=self.CIM,["IfT"]=self.CIT1,["LvlTime"]=self.CLT,["Mana"]=self.CaM,["Mana%"]=self.CMP,["ManaChange"]=self.CMC,["BGQueue"]=self.CBGQ,["BGStart"]=self.CBGS,["BGDuration"]=self.CBGD,["BGHonor"]=self.CBGH,["BGStats"]=self.CBGS1,["BGWingWait"]=self.CBGWW,["Stat"]=self.CaS,["THealth"]=self.CTH,["THealth%"]=self.CTHP,["Threat%"]=self.CTP,["TMana"]=self.CTM,["TMana%"]=self.CTMP,["Time"]=self.CaT,}
+self.ItF={["BarH%"]=self.CBHP,["Cast"]=self.CaC1,["Combo"]=self.CCP,["Cooldown"]=self.CaC2,["Dur"]=self.CaD1,["FPS"]=self.CFPS,["Lag"]=self.CLag,["Health"]=self.CaH,["Health%"]=self.CHP,["HealthChange"]=self.CHC,["IfBG"]=self.CIBG,["IfCombat"]=self.CIC,["IfF"]=self.CIF,["IfLT"]=self.CILT,["IfLTOrCombat"]=self.CILTOC,["IfMana"]=self.CIM,["IfT"]=self.CIT1,["LvlTime"]=self.CLT,["Mana"]=self.CaM,["Mana%"]=self.CMP,["ManaChange"]=self.CMC,["BGQueue"]=self.CBGQ,["BGStart"]=self.CBGS,["BGDuration"]=self.CBGD,["BGHonor"]=self.CBGH,["BGStats"]=self.CBGS1,["BGWingWait"]=self.CBGWW,["Stat"]=self.CaS,["THealth"]=self.CTH,["THealth%"]=self.CTHP,["Threat%"]=self.CTP,["TMana"]=self.CTM,["TMana%"]=self.CTMP,["Time"]=self.CaT,}
 self:OpU()
 Nx.Tim:Sta("Info",2,self,self.OnT)
 end
@@ -18409,6 +18409,17 @@ tinsert(ite1,"")
 tinsert(ite1,"")
 end
 end
+-- ChromieCraft local (2026-11-06): add a Ping line to the clock/FPS window once
+if ind==5 and not self.Dat["LagAdded"] then
+self.Dat["LagAdded"]=true
+local has
+for _,v in ipairs(ite1) do if strfind(v,"<Lag>",1,true) then has=true end end
+if not has then
+local put
+for i,v in ipairs(ite1) do if v=="" then ite1[i]="<Lag><c>Ping <t> ms" put=true break end end
+if not put then tinsert(ite1,"<Lag><c>Ping <t> ms") end
+end
+end
 self.HeL=UnitHealth("player")
 self.HLV=0
 self.MaL=UnitMana("player")
@@ -25303,6 +25314,13 @@ return 0
 end
 function Nx.Inf:CFPS()
 return "|cffc0c0c0",format("%.0f",GetFramerate())
+end
+-- ChromieCraft local (2026-11-06): <Lag> = world latency in ms (client refreshes it every ~30 s)
+function Nx.Inf:CLag()
+local _,_,lat=GetNetStats()
+lat=lat or 0
+local col=lat<150 and "|cff80ff80" or (lat<300 and "|cffffff80" or "|cffff6060")
+return col,format("%d",lat)
 end
 function Nx.Lis:SeF1(fad2)
 if not self.NBGF then
